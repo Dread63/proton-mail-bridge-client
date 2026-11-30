@@ -6,11 +6,12 @@ import { AnalyticsService } from "../services/analytics-service.js";
 
 import { createTextResult } from "./results.js";
 import { withAudit } from "./audit.js";
-import { type SendEmailInput, type DraftRecord } from "../types/index.js";
+import { type SendEmailInput, type DraftRecord, type EmailDetail } from "../types/index.js";
 import { type ReplyReminderRecord } from "../services/reply-reminder-service.js";
-import { splitAccountPrefix, withAccountPrefix } from "../utils/helpers.js";
+import { isValidEmail, splitAccountPrefix, withAccountPrefix } from "../utils/helpers.js";
 import { McpError, ErrorCode } from "@modelcontextprotocol/sdk/types.js";
-import { optionalString } from "./args.js";
+import { optionalString, parseListValues } from "./args.js";
+import { defaultFromAddress } from "./compose.js";
 import { MailTaint } from "../utils/mail-security.js";
 import { Delegation } from "./delegation.js";
 import type { AccountBundle, AccountManager } from "../services/account-manager.js";
@@ -107,9 +108,23 @@ export function createToolContext(config: ProtonMailConfig, accountManager: Acco
     return perAccount.flat();
   }
 
-  // Every configured account address — reply helpers treat all of them as "self".
+  // Every configured account address, plus the aliases PROTONMAIL_ADDRESSES lists (addresses of the primary login that
+  // are not logins of their own, as in Bridge's combined mode) — reply helpers treat all of them as "self".
+  function primaryAliases(): string[] {
+    return parseListValues(process.env.PROTONMAIL_ADDRESSES).filter((address) => isValidEmail(address));
+  }
+
   function allAccountAddresses(): string[] {
-    return accountManager.all().map((bundle) => bundle.account.address);
+    return [...new Set([...accountManager.all().map((bundle) => bundle.account.address), ...primaryAliases()])];
+  }
+
+  // A reply or forward with no `from` of mail in the primary login's mailbox goes out from the alias the original was
+  // sent to (defaultFromAddress). Only aliases: mail of another configured account stays with that account, as before.
+  // Set on args, so every later read of `from` (routing, validation, the stored draft, the audit log) sees it.
+  function applyDefaultFrom(args: Record<string, unknown>, detail: EmailDetail, bundle: AccountBundle): void {
+    if (bundle !== primaryBundle || optionalString(args, "from") !== undefined) return;
+    const from = defaultFromAddress(detail, bundle.config.smtp.username, primaryAliases());
+    if (from) args.from = from;
   }
 
   function resolveAccountForEmailId(emailId: string): { bundle: AccountBundle; rest: string } {
@@ -247,6 +262,7 @@ export function createToolContext(config: ProtonMailConfig, accountManager: Acco
     presentReminder,
     evaluateReminders,
     allAccountAddresses,
+    applyDefaultFrom,
     resolveAccountForEmailId,
     prefixedIdFor,
     withPrefixedIds,

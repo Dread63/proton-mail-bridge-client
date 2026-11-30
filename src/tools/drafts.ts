@@ -20,7 +20,7 @@ import { assertApprovedContentUnchanged, draftApprovalDigest } from "../utils/ap
 // Drafts: create (new, reply, forward, thread reply), list, read, edit, sync to the Drafts folder, send and schedule.
 
 export async function handleDraftTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> {
-  const { config, accountManager, primaryBundle, smtpService, auditService, draftStore, resolveAccountArg, selectedBundles, allAccountAddresses, resolveAccountForEmailId, resolveAccountForDraftId, responseSlug, presentDraft } = ctx;
+  const { config, accountManager, primaryBundle, smtpService, auditService, draftStore, resolveAccountArg, selectedBundles, allAccountAddresses, applyDefaultFrom, resolveAccountForEmailId, resolveAccountForDraftId, responseSlug, presentDraft } = ctx;
   switch (name) {
     case "create_draft": {
       // Local draft write — was only gated on the remote-sync side, so
@@ -131,6 +131,7 @@ export async function handleDraftTool(name: string, args: Record<string, unknown
         requireString(args, "emailId"),
       );
       const detail = await createReplyReadBundle.imapService.getEmailById(createReplyEmailIdRest);
+      applyDefaultFrom(args, detail, createReplyReadBundle);
       const body = requireString(args, "body");
       const isHtml = normalizeBoolean(args.isHtml, false);
       const replyAll = normalizeBoolean(args.replyAll, false);
@@ -243,6 +244,7 @@ export async function handleDraftTool(name: string, args: Record<string, unknown
         requireString(args, "emailId"),
       );
       const detail = await createForwardReadBundle.imapService.getEmailById(createForwardEmailIdRest);
+      applyDefaultFrom(args, detail, createForwardReadBundle);
       const to = parseEmails(requireAddressList(args, "to"));
       const cc = parseEmails(optionalAddressList(args, "cc"));
       const bcc = parseEmails(optionalAddressList(args, "bcc"));
@@ -674,6 +676,7 @@ export async function handleDraftTool(name: string, args: Record<string, unknown
       }
 
       const detail = await threadReplyBundle.imapService.getEmailById(targetMessage.primaryEmailId);
+      applyDefaultFrom(args, detail, threadReplyBundle);
       const body = requireString(args, "body");
       const isHtml = normalizeBoolean(args.isHtml, false);
       const replyAll = normalizeBoolean(args.replyAll, false);

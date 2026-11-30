@@ -563,6 +563,7 @@ Listing the primary address again is refused at startup ("duplicate address"). H
 - **Primary account:** the `PROTONMAIL_USERNAME`/`PROTONMAIL_PASSWORD` pair. Email IDs from the primary account have no prefix.
 - **Additional accounts:** each has an auto-generated slug (e.g., `alias`, `business`). Email IDs carry an account prefix: `alias::message-id`, `business::message-id`.
 - **Sending:** `send_email`, `reply_to_email`, etc. route through the account matching the `from` address. If no account matches, the primary connection is used with a header override (for non-configured aliases).
+- **Replies come from the address the mail was sent to.** `reply_to_email`, `reply_all_email`, `forward_email`, `create_reply_draft`, `create_thread_reply_draft` and `create_forward_draft` without `from`, for mail in the primary login's mailbox, send as the alias the original involves (its sender if the user sent it, else the first of To, then Cc), unless the login itself comes first. The aliases are listed in **`PROTONMAIL_ADDRESSES`**: the addresses of the primary login that are not logins of their own (Bridge's default combined mode), e.g. `PROTONMAIL_ADDRESSES='shop@me.com,news@pm.me'`. Mail of another configured account is answered from that account, as before. The aliases also count as "you" for reply-all, so a reply-all never copies your own alias.
 - **Search and read:** all read tools (search, threads, analytics, digest) automatically fan out across all configured accounts and merge results, preserving the account prefix in returned IDs.
 - **One account only:** the triage, statistics, draft and folder tools (`get_threads`, `get_inbox_digest`, `get_follow_up_candidates`, `get_labels`, `list_drafts`, `get_folders`, `top_senders`, ...) take an optional `account` (address or slug) to look at a single account instead of all of them; an unknown value is an error.
 
@@ -739,6 +740,7 @@ PROTONMAIL_DATA_DIR="$HOME/.proton-mail-bridge-client"
 PROTONMAIL_TOOL_TIER='full'          # 'core' exposes 22 essential tools, incl. draft review/edit and list_accounts (saves context window); 'full' exposes all 129
 PROTONMAIL_TOOLSET='full'            # 'full' (all tools), 'core' (the same 22 as TOOL_TIER=core) or 'reader' (read-only tools only, nothing that writes or sends); hides tools and refuses calls to them, never widens PROTONMAIL_MODE; wins over TOOL_TIER; invalid -> full
 PROTONMAIL_TOOLS=''                   # comma-separated tool and profile names, e.g. 'core,bulk_move,bulk_update_flags': exactly these tools are listed; wins over TOOLSET and TOOL_TIER; unknown names are left out with a warning; like a profile it never widens PROTONMAIL_MODE
+PROTONMAIL_ADDRESSES=''              # comma-separated aliases of the primary login (combined mode): replies and forwards of mail sent to one go out from it, and reply-all leaves them out
 PROTONMAIL_THREAD_LIST_MAX_CHARS='60000' # largest thread list (get_threads, get_actionable_threads, get_inbox_digest, get_follow_up_candidates) before rows are dropped and nextOffset is given; 5000-1000000; set it under your client's tool-output limit (OpenCode: 51,200 bytes, so about 45000)
 
 # Safety

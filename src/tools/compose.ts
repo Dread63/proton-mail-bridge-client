@@ -296,6 +296,23 @@ export function escapeHtmlForQuote(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * The address a reply to (or forward of) `detail` is sent from when the caller gives no `from`: the user's own address the
+ * message involves - its sender when the user sent it, else the first of To, then Cc - unless that is the login itself.
+ * Undefined: the login's default sender, as before. `ownAddresses` are the login's aliases (PROTONMAIL_ADDRESSES), so mail
+ * sent to an alias is answered from that alias instead of revealing the login address.
+ */
+export function defaultFromAddress(detail: EmailDetail, login: string, ownAddresses: string[]): string | undefined {
+  const own = new Set(ownAddresses.map(lowerCaseAddress));
+  const loginKey = lowerCaseAddress(login);
+  for (const address of [...addressValues(detail.from), ...addressValues(detail.to), ...addressValues(detail.cc)]) {
+    const key = lowerCaseAddress(address);
+    if (key === loginKey || isSelfAddress(address, login)) return undefined;
+    if (own.has(key)) return address;
+  }
+  return undefined;
+}
+
 export function getReplyRecipients(
   detail: EmailDetail,
   ownerEmail: string,

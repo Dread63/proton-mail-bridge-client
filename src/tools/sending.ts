@@ -24,7 +24,7 @@ import type { ToolResult } from "./results.js";
 const CALENDAR_RELAY_DOMAINS = new Set(["imip.me.com"]);
 
 export async function handleSendingTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> {
-  const { config, accountManager, primaryBundle, smtpService, imapService, auditService, selectedBundles, allAccountAddresses, resolveAccountForEmailId, prefixedIdFor, resolveAccountForQueueId, responseSlug, resolveUndoWindowSeconds, queueUndoSend } = ctx;
+  const { config, accountManager, primaryBundle, smtpService, imapService, auditService, selectedBundles, allAccountAddresses, applyDefaultFrom, resolveAccountForEmailId, prefixedIdFor, resolveAccountForQueueId, responseSlug, resolveUndoWindowSeconds, queueUndoSend } = ctx;
   switch (name) {
     case "send_email": {
       ensureDestructiveConfirmed(config.runtime, (normalizeBoolean(args.confirmed, false) || normalizeBoolean(args.dryRun, false)), `Send email to ${String(args.to ?? "?")} — "${String(args.subject ?? "?")}"`);
@@ -289,6 +289,7 @@ export async function handleSendingTool(name: string, args: Record<string, unkno
         requireString(args, "emailId"),
       );
       const detail = await readBundleReply.imapService.getEmailById(emailIdReplyRest);
+      applyDefaultFrom(args, detail, readBundleReply);
       const markdownBodyReply = optionalString(args, "markdownBody");
       const body = markdownBodyReply ? markdownBodyReply : requireString(args, "body");
       const isHtml = markdownBodyReply ? false : normalizeBoolean(args.isHtml, false);
@@ -396,6 +397,7 @@ export async function handleSendingTool(name: string, args: Record<string, unkno
         requireString(args, "emailId"),
       );
       const detailRa = await readBundleRa.imapService.getEmailById(emailIdRaRest);
+      applyDefaultFrom(args, detailRa, readBundleRa);
       const markdownBodyRa = optionalString(args, "markdownBody");
       const bodyRa = markdownBodyRa ? markdownBodyRa : requireString(args, "body");
       const isHtmlRa = markdownBodyRa ? false : normalizeBoolean(args.isHtml, false);
@@ -594,6 +596,7 @@ export async function handleSendingTool(name: string, args: Record<string, unkno
         requireString(args, "emailId"),
       );
       const detail = await readBundleFwd.imapService.getEmailById(emailIdFwdRest);
+      applyDefaultFrom(args, detail, readBundleFwd);
       const to = parseEmails(requireAddressList(args, "to"));
       const cc = parseEmails(optionalAddressList(args, "cc"));
       const bcc = parseEmails(optionalAddressList(args, "bcc"));
